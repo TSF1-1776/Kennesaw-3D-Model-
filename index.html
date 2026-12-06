@@ -198,7 +198,10 @@ const IMGA={"if": 1.0941, "dp": 1.5015, "sw": 2.0, "lc": 1.5015, "sb": 1.5015, "
 const HFB='https://d8j0ntlcm91z4.cloudfront.net/user_3N55DqOxj3p67I22LCBYDnDS3kN/hf_20261206_',PHOTO={if:HFB+'041941_a14cf835-d05e-4400-b6b8-435f4dfb24f4.jpeg',dp:HFB+'041941_0274566c-4c51-4b4e-9a59-62c9ef814542.jpeg',sw:HFB+'041944_77505882-c50f-40cd-8047-9529b1a6eeec.jpeg',lc:HFB+'041944_93df066b-af33-426f-aa86-2878d9624b08.jpeg',sb:HFB+'041942_e3253bd6-0daa-4936-b7ea-e8b8c3aa9740.jpeg',site:HFB+'041943_8468c663-19cf-4116-aa0c-c695440db41b.jpeg'},FLY=HFB+'042215_6c410e4e-9c33-4169-9eb7-3847877e76ec.mp4';   // width over height of each rendering, so boards and cards keep its proportions
 $('hlogo').src=IMG.logo;$('ilogo').src=IMG.logo;
 const R=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance'});
-const MOB=Math.min(innerWidth,innerHeight)<700;let PRX=Math.min(devicePixelRatio||1,MOB?1.5:2);R.setPixelRatio(PRX);
+const MOB=Math.min(innerWidth,innerHeight)<700;
+// integrated and phone graphics get a lighter scene: fewer canopy facets, a smaller shadow map, a lower starting resolution
+const GPUN=(()=>{try{const g=R.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');return e?String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)):''}catch(e){return''}})(),LOW=MOB||/Intel(?!.*Arc)|SwiftShader|llvmpipe|Mali|Adreno|PowerVR|Basic Render/i.test(GPUN);
+let PRX=Math.min(devicePixelRatio||1,MOB?1.5:LOW?1.25:2);const PRMIN=LOW?.7:.8;R.setPixelRatio(PRX);
 R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.02;
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
 const S=new THREE.Scene();
@@ -431,10 +434,10 @@ function build(b){
  const yawOf=r=>{const wx=U[0]*Math.cos(r)+V[0]*Math.sin(r),wz=U[1]*Math.cos(r)+V[1]*Math.sin(r);return Math.atan2(-wz,wx)};
  Object.assign(b,{U,V,P,F,yawOf});BLD[b.k]=b;
  const nl=b.lv.length,T=b.lv[nl-1]+b.H[nl-1];b.T=T;
- const gl=[],bl=[];for(let l=0;l<nl;l++){gl.push(new THREE.Group());bl.push(new Bt());S.add(gl[l])}
+ const gl=[],bl=[],gf=[],fbt=[];for(let l=0;l<nl;l++){gl.push(new THREE.Group());bl.push(new Bt());gf.push(new THREE.Group());fbt.push(new Bt());gl[l].add(gf[l]);S.add(gl[l])}
  const gX=new THREE.Group(),gR=new THREE.Group(),gC=new THREE.Group(),gS=new THREE.Group();S.add(gX,gR,gC,gS);
  const bX=new Bt(),bR=new Bt(),bC=new Bt(),bS=new Bt();
- b.gl=gl;b.gX=gX;b.gR=gR;b.gC=gC;b.gS=gS;
+ b.gl=gl;b.gf=gf;b.FR=Math.max(b.W,b.D)/2+170;b.gX=gX;b.gR=gR;b.gC=gC;b.gS=gS;
  const pl=b.poly.map(p=>[(p[0]-.5)*b.W,(p[1]-.5)*b.D]),wp=pl.map(p=>P(p[0],p[1]));b.wp=wp;
  // ground slab
  const gs=polyMesh(wp,0,.08,0x9d9d98,null,['fconc',10]);S.add(gs);
@@ -534,7 +537,7 @@ function build(b){
     bC.box('fceil',cp[0],y0+CH,cp[1],o.w-.1,.3,o.d-.1,yawOf(0),4);
     const nx=Math.max(1,Math.round(o.w/9)),nz=Math.max(1,Math.round(o.d/9));
     for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const p=P(o.u0+o.w*(i+.5)/nx,o.v0+o.d*(j+.5)/nz);bC.box('lamp',p[0],y0+CH-.2,p[1],3,.2,1.2,yawOf(0))}}}
-  o.y0=y0;o.bt=B;o.bc=bC;o.bs=bS;o.yawOf=yawOf;o.P=P;
+  o.y0=y0;o.bt=fbt[l];o.bc=bC;o.bs=bS;o.yawOf=yawOf;o.P=P;
   if(typeof furnish=='function')furnish(o,b);
   label(LABS,o.n,cp[0],y0+Math.min(o.CH,9)+1,cp[1],13).userData={l,b:b.k,y:y0+8};
  }));
@@ -554,7 +557,7 @@ function build(b){
   const tl=new THREE.TextureLoader().load(IMG[b.img]),ar=IMGA[b.img]||1.5,bw=ar<1.3?7.6:9.6,bh=bw/ar;const pn=new THREE.Mesh(new THREE.PlaneGeometry(bw,bh),new THREE.MeshBasicMaterial({map:tl,side:THREE.DoubleSide}));
   pn.position.set(px,4+bh/2,pz);pn.rotation.y=yw;S.add(pn);bX.box('black',px,3.6,pz,bw+.6,.25,.3,Math.atan2(-tz,tx));
   for(const s of[-bw/2+.4,bw/2-.4])bX.box('black',px+tx*s,0,pz+tz*s,.3,4+bh,.3,0);b.board=[px,pz]}
- bl.forEach((B,l)=>B.flush(gl[l],null));bX.flush(gX);bR.flush(gR);bC.flush(gC);bS.flush(gS);
+ bl.forEach((B,l)=>B.flush(gl[l],null));fbt.forEach((B,l)=>B.flush(gf[l],null));bX.flush(gX);bR.flush(gR);bC.flush(gC);bS.flush(gS);
  gR.userData.b=b;ROOF.push(gR);CEIL.push(gC);SYSM.push(gS);
 }
 
@@ -634,15 +637,15 @@ const SiteG=new THREE.Group();S.add(SiteG);const bs=new Bt(),MKG=new THREE.Group
 const flat=(m,x1,z1,x2,z2,y,h)=>bs.box(m,(x1+x2)/2,y,(z1+z2)/2,Math.abs(x2-x1),h||.1,Math.abs(z2-z1),0);
 const seg=(m,a,c,w,y,h)=>{const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);bs.box(m,(a[0]+c[0])/2,y,(a[1]+c[1])/2,L,h||.12,w,Math.atan2(-dz,dx))};
 // ---- trees: lumpy multi-lobe canopies in three habits (broad, upright, ornamental), instanced, swaying in the vertex shader
-const TREEG=(()=>{const P0=new THREE.IcosahedronGeometry(1,2).attributes.position.array;
+const mkTrees=det=>{const P0=new THREE.IcosahedronGeometry(1,det).attributes.position.array;
  const mk=lobes=>{const p=[],n=[],c=[];for(const [lx,ly,lz,r,ry] of lobes)for(let i=0;i<P0.length;i+=3){const ux=P0[i],uy=P0[i+1],uz=P0[i+2],d=1+(vn2(ux*1.7+lx+9,uy*1.7+uz*1.7+lz*.7+9)-.5)*.34+(vn2(ux*5+ly+20,uz*5+uy*4+20)-.5)*.12,x=lx+ux*r*d,y=ly+uy*(ry||r)*d,z=lz+uz*r*d;p.push(x,y,z);
    let nx=ux*.6+x*.07,ny=uy*.6+y*.07+.14,nz=uz*.6+z*.07;const l=Math.hypot(nx,ny,nz);n.push(nx/l,ny/l,nz/l);const sh=(.42+.58*Math.max(0,Math.min(1,(y+5)/9)))*(.72+.28*Math.min(1,Math.hypot(x,z)/5));c.push(sh,sh,sh)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));return g};
- return[mk([[0,.4,0,5.4,4.6],[3.8,-1,1.6,3.6,3],[-3.6,-.8,-2,3.7,3],[1,-1.3,-4,3.3,2.7],[-1.3,-1.5,3.8,3.3,2.7],[.6,3.3,.4,3.6,2.9],[-2.6,1.8,2,3,2.5],[2.6,2,-2.2,3,2.5]]),mk([[0,0,0,4.2,6],[1.5,-2.8,1,3.1,3],[-1.6,-2.4,-1.2,3.1,3],[.2,4.6,0,2.7,3.3],[-.8,2,1.4,3,3.2]]),mk([[0,-.8,0,4.2,3.5],[2.6,-1.6,-1,2.8,2.3],[-2.4,-1.8,1.4,2.8,2.3],[.3,1.2,.2,3,2.4]])]})();
+ return[mk([[0,.4,0,5.4,4.6],[3.8,-1,1.6,3.6,3],[-3.6,-.8,-2,3.7,3],[1,-1.3,-4,3.3,2.7],[-1.3,-1.5,3.8,3.3,2.7],[.6,3.3,.4,3.6,2.9],[-2.6,1.8,2,3,2.5],[2.6,2,-2.2,3,2.5]]),mk([[0,0,0,4.2,6],[1.5,-2.8,1,3.1,3],[-1.6,-2.4,-1.2,3.1,3],[.2,4.6,0,2.7,3.3],[-.8,2,1.4,3,3.2]]),mk([[0,-.8,0,4.2,3.5],[2.6,-1.6,-1,2.8,2.3],[-2.4,-1.8,1.4,2.8,2.3],[.3,1.2,.2,3,2.4]])]},TREEG=mkTrees(LOW?1:2),TREEG1=LOW?TREEG:mkTrees(1);
 const TREEM=pbr(new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,map:TX('leaf'),roughness:.93,metalness:0,envMapIntensity:.3}),{t:1,s:.3,b:0,mac:.35,w:.24}),TRUNKG=new THREE.CylinderGeometry(.42,.9,9,9);
-function plantTrees(list,grp,h0,hr){const by=[[],[],[]];list.forEach((t,i)=>{const r=hs(i*3.7+t[0]);by[t[2]<.82?2:r<.55?0:r<.85?1:2].push(t)});
+function plantTrees(list,grp,h0,hr,far){const TG=far?TREEG1:TREEG;const by=[[],[],[]];list.forEach((t,i)=>{const r=hs(i*3.7+t[0]);by[t[2]<.82?2:r<.55?0:r<.85?1:2].push(t)});
  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3(),cl=new THREE.Color(),tk=new THREE.InstancedMesh(TRUNKG,mat('brown'),list.length);let ti=0;
- by.forEach((L,vi)=>{if(!L.length)return;const im=new THREE.InstancedMesh(TREEG[vi],TREEM,L.length);
+ by.forEach((L,vi)=>{if(!L.length)return;const im=new THREE.InstancedMesh(TG[vi],TREEM,L.length);
   L.forEach((t,i)=>{const s=t[2]*(vi==2?1.05:1.12),r=hs(i*9.1+t[1]);e.set(0,r*6.28,0);q.setFromEuler(e);sc.set(s*(.9+r*.25),s*(.92+hs(i*2.3)*.3),s*(.9+hs(i*5.1)*.25));v.set(t[0],(vi==1?10.5:vi==2?7.2:9.4)*t[2]+3,t[1]);m4.compose(v,q,sc);im.setMatrixAt(i,m4);
    cl.setHSL(h0+hs(i*1.3+vi)*hr,.4+hs(i*4.7)*.2,.3+hs(i*6.1)*.12);im.setColorAt(i,cl);
    sc.set(t[2],t[2]*(vi==1?1.15:vi==2?.8:1),t[2]);v.set(t[0],4.5*sc.y,t[1]);m4.compose(v,q,sc);tk.setMatrixAt(ti++,m4)});grp.add(im)});grp.add(tk)}
@@ -797,7 +800,7 @@ const NB={mm:[],roads:[],cols:[]};
  // --- trees in wooded areas (px regions)
  const tr=[];const wood=(x1,y1,x2,y2,n,sc)=>{for(let i=0;i<n;i++){const p=PXW(x1+r2()*(x2-x1),y1+r2()*(y2-y1));let ok=true;for(const r of NB.cols)if(p[0]>r[0]-9&&p[0]<r[2]+9&&p[1]>r[1]-9&&p[1]<r[3]+9)ok=false;if(p[0]>-130&&p[0]<260&&p[1]>-140&&p[1]<110)ok=false;if(ok)tr.push([p[0],p[1],(sc||1)*(.8+r2()*.6)])}};
  wood(500,110,600,300,34);wood(1130,40,1227,520,70,1.1);wood(0,200,150,440,20);wood(560,455,780,540,24);wood(540,0,700,45,14);wood(870,55,1227,130,26);wood(268,225,300,270,5);wood(1135,520,1227,647,18);wood(205,100,285,250,14);wood(0,60,140,200,10);wood(10,105,170,212,22);wood(600,520,1000,640,34,1.05);wood(600,300,712,330,6);
- plantTrees(tr,G,.08,.19);
+ plantTrees(tr,G,.08,.19,1);
  // --- signs and labels
  const pw=PXW(333,158),sg=new THREE.Mesh(new THREE.PlaneGeometry(30,4.6),new THREE.MeshBasicMaterial({map:signTex(['UNITED STATES POSTAL SERVICE'],'#2a4a8a','#ffffff',1024,160,56)}));sg.position.set(po[0]+30,13,po[3]+1.2);sg.rotation.y=0;G.add(sg);
  const L=(t,px,py,y,s,c)=>{const p=PXW(px,py);label(MKS,t,p[0],y,p[1],s,c||'rgba(40,40,40,.85)')};
@@ -1153,7 +1156,7 @@ function walkStep(mx,mz){P.x+=mx;P.z+=mz;const lv=P.fy>12?1:0;
  if(on){P.fy=on.y0+on.H*al;P.ramp=on;P.ral=al}else if(P.ramp){const r=P.ramp;P.fy=r.y0+r.H*(P.ral>.5?1:0);P.ramp=null}}
 function loop(t){requestAnimationFrame(loop);const raw=(t-last)/1000,dt=Math.min(.05,raw);last=t;fr++;UT.value=RM?0:t/1000;
  // keep the frame rate up on slower devices by easing the render resolution down
- if(raw>0&&raw<.5){fpsA+=(1/raw-fpsA)*.04;if(t>5000&&fpsA<33&&PRX>.8&&t-lowT>3000){PRX=Math.max(.8,PRX*.82);R.setPixelRatio(PRX);size();lowT=t}}
+ if(raw>0&&raw<.5){fpsA+=(1/raw-fpsA)*.04;if(t>5000&&fpsA<33&&PRX>PRMIN&&t-lowT>3000&&!document.hidden){PRX=Math.max(PRMIN,PRX*.82);R.setPixelRatio(PRX);size();lowT=t}}
  if(Math.abs(C.fov-fovT)>.05){C.fov+=(fovT-C.fov)*Math.min(1,dt*2.5);C.updateProjectionMatrix()}
  {const c=$('card'),vt=!intro&&!mob()&&c.style.display=='flex'&&!c.classList.contains('min')?(c.offsetWidth+10)/2:0;if(Math.abs(vt-vox)>.5){vox+=(vt-vox)*Math.min(1,dt*4);if(Math.abs(vt-vox)<=.5)vox=vt;proj()}}
  if(intro){orb+=dt*(RM?0:.045);const r=330;P.x=-70+Math.sin(orb+.55)*r*.9;P.z=-10+Math.cos(orb+.55)*r;P.fy=150-EYE;const a=aim(V3(P.x,P.fy+EYE,P.z),V3(-70,0,-10));P.yaw=a.yaw;P.pit=a.pit}
@@ -1179,6 +1182,8 @@ function loop(t){requestAnimationFrame(loop);const raw=(t-last)/1000,dt=Math.min
  C.position.set(P.x,P.fy+EYE+GH(P.x,P.z),P.z);C.rotation.set(P.pit,P.yaw,0,'YXZ');C.updateMatrixWorld();
  const ins=!intro&&!!whereIs(P.x,P.z,P.fy);inF+=((ins?1:0)-inF)*Math.min(1,dt*3);amb.intensity=inF*(tod?.5:.55);headL.intensity=inF*.5;headL.position.set(C.position.x,C.position.y+2.6,C.position.z);
  for(const fn of LIFE)fn(t/1000,dt);
+ // furniture is drawn only where it can be seen: in and near the building the camera is at, or on the floor a cutaway view opens up
+ if(fr%8==0||R.shadowMap.needsUpdate)for(const b of BD){const nl=b.lv.length,near=ins||intro&&mode>0||Math.hypot(P.x-b.cx,P.z-b.cz)<b.FR;for(let l=0;l<nl;l++)b.gf[l].visible=near||(mode==1&&l==nl-1)||(mode==2&&l==0)}
  hsDraw(ins);
  if(fr%6==0){const cy=C.position.y-GH(P.x,P.z);C.getWorldPosition(cp);
   for(const s of LABS){const u=s.userData;if(!labOn||intro){s.visible=false;continue}const b=BLD[u.b],d=Math.hypot(s.position.x-cp.x,s.position.z-cp.z);let v=false;
@@ -1333,15 +1338,19 @@ function gNeed(ax,az,bx,bz,cx,cz){
  for(const p of GP)if(x2>p.ox1&&x1<p.ox2&&z2>p.oz1&&z1<p.oz2)return true;
  return (x2>GR.x0+.01&&x1<GR.x0+GR.bank-.01)||(x2>GR.xc+.01&&x1<GR.xc-.01)}
 // grade an indexed or plain BufferGeometry that is already in world space: lift every vertex, split triangles that straddle a grade break
-function gradeGeo(g){const pa=g.attributes.position;if(!pa)return;const nv=pa.count,ix=g.index?g.index.array:null,nI=ix?ix.length:nv,names=Object.keys(g.attributes),A=names.map(n=>g.attributes[n]),PI0=names.indexOf('position'),NI0=names.indexOf('normal');
- const P=pa.array,keep=[],ex=A.map(()=>[]);let nn=nv,cut=0;
+function gradeGeo(g,solid){const pa=g.attributes.position;if(!pa)return;const nv=pa.count,ix=g.index?g.index.array:null,nI=ix?ix.length:nv,names=Object.keys(g.attributes),A=names.map(n=>g.attributes[n]),PI0=names.indexOf('position'),NI0=names.indexOf('normal');
+ const P=pa.array,keep=[],ex=A.map(()=>[]);let nn=nv,cut=0;const hl=(u,v)=>Math.hypot(u[0]-v[0],u[2]-v[2]);
  const vget=i=>A.map(a=>{const s=a.itemSize,o=[];for(let k=0;k<s;k++)o.push(a.array[i*s+k]);return o});
  const mid=(u,v)=>u.map((q,j)=>q.map((e,k)=>(e+v[j][k])/2));
  const emit=v=>{v.forEach((q,j)=>{if(j==NI0){const l=Math.hypot(q[0],q[1],q[2])||1;q=q.map(e=>e/l)}if(j==PI0)q=[q[0],q[1]+GH(q[0],q[2]),q[2]];for(const e of q)ex[j].push(e)});return nn++};
  const sub=(a,b,c,d)=>{const pa_=a[PI0],pb=b[PI0],pc=c[PI0];
-  if(d<13&&gNeed(pa_[0],pa_[2],pb[0],pb[2],pc[0],pc[2])){const ab=mid(a,b),bc=mid(b,c),ca=mid(c,a);sub(a,ab,ca,d+1);sub(ab,b,bc,d+1);sub(ca,bc,c,d+1);sub(ab,bc,ca,d+1)}
+  // split the longest edge only (plan length), so long thin faces are cut along their length and neighbours always agree on the shared edge
+  if(d<44&&gNeed(pa_[0],pa_[2],pb[0],pb[2],pc[0],pc[2])){const ab=hl(pa_,pb),bc=hl(pb,pc),ca=hl(pc,pa_);
+   if(ab>=bc&&ab>=ca){const m=mid(a,b);sub(a,m,c,d+1);sub(m,b,c,d+1)}else if(bc>=ca){const m=mid(b,c);sub(a,b,m,d+1);sub(a,m,c,d+1)}else{const m=mid(c,a);sub(a,b,m,d+1);sub(m,b,c,d+1)}}
   else{const i=emit(a),j=emit(b),k=emit(c);keep.push(i,j,k)}};
  for(let t=0;t<nI;t+=3){const a=ix?ix[t]:t,b=ix?ix[t+1]:t+1,c=ix?ix[t+2]:t+2;
+  // the underside of anything resting on the ground is never seen: leave it out
+  if(solid&&P[a*3+1]<.6&&P[b*3+1]<.6&&P[c*3+1]<.6){const ux=P[b*3]-P[a*3],uy=P[b*3+1]-P[a*3+1],uz=P[b*3+2]-P[a*3+2],vx=P[c*3]-P[a*3],vy=P[c*3+1]-P[a*3+1],vz=P[c*3+2]-P[a*3+2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;if(ny<0&&ny*ny>.9*(nx*nx+ny*ny+nz*nz)){cut++;continue}}
   if(gNeed(P[a*3],P[a*3+2],P[b*3],P[b*3+2],P[c*3],P[c*3+2])){cut++;sub(vget(a),vget(b),vget(c),0)}else keep.push(a,b,c)}
  for(let i=0;i<nv;i++)P[i*3+1]+=GH(P[i*3],P[i*3+2]);
  if(cut){names.forEach((n,j)=>{const s=A[j].itemSize,old=A[j].array,arr=new Float32Array(old.length+ex[j].length);arr.set(old);arr.set(ex[j],old.length);g.setAttribute(n,new THREE.BufferAttribute(arr,s))});
@@ -1361,7 +1370,7 @@ function gradeScene(){S.updateMatrixWorld(true);const all=[];S.traverse(o=>all.p
    if(!chain(o)||cnt.get(o.geometry)>1){lift(o);continue}
    if(o.matrixAutoUpdate)o.updateMatrix();
    if(!idm(o.matrix)){o.geometry.applyMatrix4(o.matrix);o.position.set(0,0,0);o.quaternion.identity();o.rotation.set(0,0,0);o.scale.set(1,1,1);o.updateMatrix()}
-   gradeGeo(o.geometry)}}
+   gradeGeo(o.geometry,!Array.isArray(o.material)&&o.material.side===THREE.FrontSide&&!o.material.transparent)}}
  S.updateMatrixWorld(true)}
 try{gradeScene()}catch(e){console.error('grade pass failed',e);GR.dead=1}
 // ---- contour layer (1 ft interval above the South Main sidewalk) so the grade reads in the aerial views
@@ -1425,7 +1434,7 @@ pv.querySelectorAll('button[data-p]').forEach(b=>b.onclick=()=>{const p=PV[+b.da
   if(m.map&&m.map.encoding!=THREE.sRGBEncoding){m.map.encoding=THREE.sRGBEncoding;m.map.needsUpdate=true}
   if(!m.userData.lin){m.userData.lin=1;if(m.color)m.color.convertSRGBToLinear();if(m.isMeshStandardMaterial&&!m.onBeforeCompile.px)pbr(m)}})}
 // sun shadows: the map is rendered only when something changes (time of day, roofs, layers), so it costs nothing per frame
-sun.castShadow=true;{const sc=sun.shadow.camera,big=Math.min(R.capabilities.maxTextureSize||2048,MOB?2048:4096);sun.shadow.mapSize.set(big,big);sc.left=-400;sc.right=400;sc.top=300;sc.bottom=-300;sc.near=10;sc.far=1700;sun.shadow.bias=-.0005;sun.shadow.normalBias=.45;sun.shadow.radius=MOB?1.5:2.2;sun.target.position.set(-60,0,-20);S.add(sun.target);sc.updateProjectionMatrix()}
+sun.castShadow=true;{const sc=sun.shadow.camera,big=Math.min(R.capabilities.maxTextureSize||2048,LOW?2048:4096);sun.shadow.mapSize.set(big,big);sc.left=-400;sc.right=400;sc.top=300;sc.bottom=-300;sc.near=10;sc.far=1700;sun.shadow.bias=-.0005;sun.shadow.normalBias=.45;sun.shadow.radius=MOB?1.5:2.2;sun.target.position.set(-60,0,-20);S.add(sun.target);sc.updateProjectionMatrix()}
 S.traverse(o=>{if((o.isMesh||o.isInstancedMesh)&&o.material&&!Array.isArray(o.material)&&!o.material.isMeshBasicMaterial&&o.geometry){o.receiveShadow=!o.material.transparent;o.castShadow=!o.material.transparent&&o.geometry.type!='PlaneGeometry'&&!o.userData.noShadow}});
 // baked ambient occlusion: red = openness of the ground around each building, green = ground height (so wall bases know where grade is)
 {const x=AOK.getContext('2d'),W=1024,H=832,X0=AOR.x,Z0=AOR.y,sx=W*AOR.z,sz=H*AOR.w,im=x.createImageData(W,H),D=im.data;
